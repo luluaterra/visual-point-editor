@@ -1,0 +1,21 @@
+# build outputs
+*.exe
+*.pdb
+*.obj
+*.dll
+发布/
+# third-party SDK (fetch Microsoft.Web.WebView2 NuGet package yourself)
+vendor/
+# local runtime data
+local-data/
+# local update source config
+update-source.txt
+# agent / editor private data
+.workbuddy*/
+.zcode/
+.codex/
+.claude/
+.vscode/
+.idea/
+__pycache__/
+*.log

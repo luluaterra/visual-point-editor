@@ -1,0 +1,17 @@
+{
+  "name": "可视化点位编辑器",
+  "short_name": "图片点位编辑器",
+  "description": "图片点位与 XY 数据编辑器",
+  "start_url": "/?standalone=1&v=可视化点位编辑器-v1.98",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#17243d",
+  "icons": [
+    {
+      "src": "/可视化点位编辑器.ico?v=可视化点位编辑器-v1.98",
+      "sizes": "16x16 24x24 32x32 48x48 64x64 128x128 256x256",
+      "type": "image/x-icon",
+      "purpose": "any maskable"
+    }
+  ]
+}

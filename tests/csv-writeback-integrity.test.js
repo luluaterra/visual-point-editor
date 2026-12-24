@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, 'import-row-alignment.test.js'), 'utf8');
+const setup = source.slice(0, source.indexOf('const tests = [];'));
+const { buildContext, extractFunction, appScript } = new Function('require', '__dirname', setup + '\nreturn {buildContext, extractFunction, appScript};')(require, __dirname);
+function harness() {
+ const c=buildContext();
+ vm.runInContext("let points=[],history=[],future=[],selected=null,multiSelected=new Set(),restoredHistorySourceIdentity=null;let lastDataSavedSnapshot='',dirty=false,csvDirty=false,projectDirty=false,projectSettingsDirty=false;let dataFileKind='csv',projectFileName='',xlsxCoordFormat='comma';const snapshot=()=>JSON.stringify(points.map(p=>({...p})));const hasXY=p=>p.x!=null&&p.y!=null;const floorOf=p=>p.floor||'';const buildingOfPoint=p=>p.building||'';const $=()=>({textContent:''});const say=()=>{};const refreshFloorFilter=()=>{};const refreshUI=()=>{};const scheduleDraw=()=>{};const updateProjectStatus=()=>{};",c);
+ for(const n of ['standardColumnIndexes','planRowValues','escapeCsvCell','buildCsvText','parsePlatformCoordinate','formatPlatformCoordinate','detectPlatformCoordFormat','syncStandardRowBaseline','sourceRowIdentityByPointId','historyState','assertRestoredSourceIdentity','pushHistoryState','pushHistory','restore','performUndo','performRedo','setDirty','markProjectDirty','markCsvDirty']) if(appScript.includes('function '+n+'('))vm.runInContext(extractFunction(appScript,n),c);
+ return {c,run:code=>vm.runInContext(code,c),load(text){const raw=c.parseCSV(text);const pts=c.normalizeImported(raw,{collectIssues:true,issues:[],warnings:[]});c.captureCsvDocument(raw,text,pts);c.inputPoints=pts;vm.runInContext('points=inputPoints',c);},save(){return vm.runInContext("buildCsvText({},'save')",c);}};
+}
+function test(name,fn){try{fn();console.log('PASS '+name);}catch(error){console.error('FAIL '+name+'\n'+error.stack);process.exitCode=1;}}
+test('preserves skipped source rows, extra columns and whitespace',()=>{const h=harness();h.load('编号,名称,楼层,X坐标,Y坐标,备注\nA,  甲  ,F1,1,2,  keep  ,extra\n,,F1,,,  skipped  \nB,乙,F1,3,4,b');h.run('points[0].x=9');const rows=h.c.parseCSV(h.save());assert.equal(rows.length,3);assert.equal(rows[0].__values[1],'  甲  ');assert.equal(rows[0].__values[5],'  keep  ');assert.equal(rows[0].__values[6],'extra');assert.equal(rows[1].__values[5],'  skipped  ');assert.equal(rows[2].__values[5],'b');assert.equal(rows[0].__values[3],'9.000');});
+test('preserves source deletion and new-point omission',()=>{const h=harness();h.load('编号,名称,楼层,X坐标,Y坐标\nA,甲,F1,1,2\nB,乙,F1,3,4');h.run("points.splice(0,1);points.push({id:'NEW',name:'新点',floor:'F1',x:7,y:8})");const rows=h.c.parseCSV(h.save());assert.equal(rows.length,1);assert.equal(rows[0]['编号'],'B');assert.equal(h.c.parseCSV(h.run("buildCsvText({},'export')")).length,2);});
+test('multiple saves advance baseline',()=>{const h=harness();h.load('编号,名称,楼层,X坐标,Y坐标,附加\nA,甲,F1,1,2,  keep  ');h.run('points[0].x=9');assert.equal(h.c.parseCSV(h.save())[0]['X坐标'],'9.000');h.run('syncStandardRowBaseline();points[0].x=1');assert.equal(h.c.parseCSV(h.save())[0]['X坐标'],'1.000');assert.equal(h.c.parseCSV(h.save())[0].__values[5],'  keep  ');});
+test('platform CSV preserves format and skipped rows',()=>{const h=harness();h.load('设备名称*,数据坐标,额外\n甲,"X:1 Y:2",  keep  \n,,说明行');h.run('points[0].x=8');h.run('xlsxCoordFormat=detectPlatformCoordFormat(dataFileRows.map(r=>({"数据坐标":r.values[1]})))');const rows=h.c.parseCSV(h.save());assert.equal(rows.length,2);assert.equal(rows[0]['数据坐标'],'X:8 Y:2');assert.equal(rows[0].__values[2],'  keep  ');});
